@@ -65,6 +65,17 @@ void main() {
     expect(loaded.reps.length, 2);
     expect(loaded.reps[1].peakKg, 28.0);
     expect(loaded.reps[1].duration, const Duration(seconds: 3));
+
+    // 손 변경/지우기는 저장되고, 나머지 값은 그대로다.
+    await repo.setRecordHand(r1.id, Hand.right);
+    await repo.setRecordHand(r2.id, null);
+    await repo.load();
+    final changed = repo.records.firstWhere((r) => r.id == r1.id);
+    expect(changed.hand, Hand.right);
+    expect(changed.reps.length, 2);
+    expect(changed.avgKg, 25);
+    expect(repo.records.firstWhere((r) => r.id == r2.id).hand, isNull);
+    expect(repo.recordsFor('핀치', hand: Hand.left), isEmpty);
   });
 
   test('손/반복 정보가 없는 이전 버전 기록도 불러온다', () async {

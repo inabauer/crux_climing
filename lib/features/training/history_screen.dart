@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../measurement/measurement_screen.dart' show ForceGraphPainter;
@@ -84,10 +85,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
               else
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                  sliver: SliverList.separated(
-                    itemCount: records.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, i) => _buildRecordTile(records[i]),
+                  // 한 번에 한 기록의 버튼만 열어 둔다.
+                  sliver: SlidableAutoCloseBehavior(
+                    child: SliverList.separated(
+                      itemCount: records.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, i) => _buildRecordTile(records[i]),
+                    ),
                   ),
                 ),
             ],
@@ -283,41 +287,35 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildRecordTile(TrainingRecord r) {
-    return Dismissible(
+    // 왼쪽으로 밀면 손 변경 / 삭제 버튼이 나온다.
+    return Slidable(
       key: ValueKey(r.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(
-          color: AppTheme.danger,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: const Icon(Icons.delete_outline, color: Colors.white),
-      ),
-      confirmDismiss: (_) => showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(tr('기록 삭제', 'Delete record')),
-          content: Text(
-            tr(
-              '${_title(r)} ${r.peakKg.toStringAsFixed(1)} kg 기록을 삭제할까요?',
-              'Delete the ${_title(r)} ${r.peakKg.toStringAsFixed(1)} kg record?',
+      endActionPane: ActionPane(
+        motion: const DrawerMotion(),
+        extentRatio: 0.5,
+        children: [
+          SlidableAction(
+            onPressed: (_) => _changeHand(r),
+            backgroundColor: AppTheme.accent,
+            foregroundColor: Colors.black,
+            icon: Icons.back_hand_outlined,
+            label: tr('손 변경', 'Hand'),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(16),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(tr('취소', 'Cancel')),
+          SlidableAction(
+            onPressed: (_) => _confirmDelete(r),
+            backgroundColor: AppTheme.danger,
+            foregroundColor: Colors.white,
+            icon: Icons.delete_outline,
+            label: tr('삭제', 'Delete'),
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(16),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(tr('삭제', 'Delete')),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-      onDismissed: (_) => _repo.deleteRecord(r.id),
       child: _card(
         Row(
           children: [
@@ -365,6 +363,51 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _changeHand(TrainingRecord r) async {
+    // 취소(null)와 '손 정보 지우기'를 구분하려고 레코드로 감싼다.
+    final picked = await showDialog<({Hand? hand})>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(tr('손 변경', 'Change hand')),
+        children: [
+          for (final h in [...Hand.values, null])
+            ListTile(
+              title: Text(h?.label ?? tr('손 정보 지우기', 'Clear hand')),
+              trailing: r.hand == h ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(context, (hand: h)),
+            ),
+        ],
+      ),
+    );
+    if (picked != null) await _repo.setRecordHand(r.id, picked.hand);
+  }
+
+  Future<void> _confirmDelete(TrainingRecord r) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('기록 삭제', 'Delete record')),
+        content: Text(
+          tr(
+            '${_title(r)} ${r.peakKg.toStringAsFixed(1)} kg 기록을 삭제할까요?',
+            'Delete the ${_title(r)} ${r.peakKg.toStringAsFixed(1)} kg record?',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr('취소', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(tr('삭제', 'Delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await _repo.deleteRecord(r.id);
   }
 
   Widget _card(Widget child) {

@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -48,6 +51,7 @@ class IntervalSettingsCard extends StatelessWidget {
                       context,
                       tr('RUN (초)', 'RUN (s)'),
                       interval.runSeconds,
+                      180,
                       (v) => interval.setPlan(run: v),
                     )
                   : null,
@@ -60,6 +64,7 @@ class IntervalSettingsCard extends StatelessWidget {
                       context,
                       tr('REST (초)', 'REST (s)'),
                       interval.restSeconds,
+                      600,
                       (v) => interval.setPlan(rest: v),
                     )
                   : null,
@@ -72,6 +77,7 @@ class IntervalSettingsCard extends StatelessWidget {
                       context,
                       tr('REPS (회)', 'REPS'),
                       interval.repCount,
+                      50,
                       (v) => interval.setPlan(reps: v),
                     )
                   : null,
@@ -114,22 +120,24 @@ class IntervalSettingsCard extends StatelessWidget {
     await interval.setThreshold(kg);
   }
 
+  /// 1 ~ max 사이의 값을 휠에서 고른다.
   Future<void> _editCount(
     BuildContext context,
     String title,
     int current,
+    int limit,
     Future<void> Function(int) save,
   ) async {
-    final text = await _ask(context, title, '$current');
-    if (text == null) return;
-
-    final count = int.tryParse(text);
-    if (count == null || count <= 0) {
-      return showMessage(
-        tr('1 이상의 정수를 입력하세요.', 'Enter a whole number of 1 or more.'),
-      );
-    }
-    await save(count);
+    final count = await showDialog<int>(
+      context: context,
+      builder: (context) => _WheelDialog(
+        title: title,
+        initial: current,
+        // 예전에 더 큰 값을 직접 입력했어도 그대로 보이게 한다.
+        max: max(limit, current),
+      ),
+    );
+    if (count != null) await save(count);
   }
 
   /// 취소하면 null, 초기화 버튼을 누르면 빈 문자열
@@ -166,6 +174,93 @@ class IntervalSettingsCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _WheelDialog extends StatefulWidget {
+  const _WheelDialog({
+    required this.title,
+    required this.initial,
+    required this.max,
+  });
+
+  final String title;
+  final int initial;
+  final int max;
+
+  @override
+  State<_WheelDialog> createState() => _WheelDialogState();
+}
+
+class _WheelDialogState extends State<_WheelDialog> {
+  static const _itemHeight = 44.0;
+
+  late int _value = widget.initial;
+  late final _controller = FixedExtentScrollController(
+    initialItem: widget.initial - 1,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 160,
+        height: _itemHeight * 5,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              height: _itemHeight,
+              decoration: BoxDecoration(
+                color: AppTheme.accent.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            ScrollConfiguration(
+              // PC 웹에서도 마우스로 끌어서 고를 수 있게 한다.
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+              child: ListWheelScrollView.useDelegate(
+                controller: _controller,
+                itemExtent: _itemHeight,
+                physics: const FixedExtentScrollPhysics(),
+                overAndUnderCenterOpacity: 0.35,
+                onSelectedItemChanged: (i) => _value = i + 1,
+                childDelegate: ListWheelChildBuilderDelegate(
+                  childCount: widget.max,
+                  builder: (context, i) => Center(
+                    child: Text(
+                      '${i + 1}',
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('취소', 'Cancel')),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _value),
+          child: Text(tr('확인', 'OK')),
+        ),
+      ],
     );
   }
 }

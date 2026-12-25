@@ -68,6 +68,18 @@ class TrainingRecord {
     this.reps = const [],
   });
 
+  /// 손만 바꾼 사본. null이면 손 정보를 지운다.
+  TrainingRecord withHand(Hand? hand) => TrainingRecord(
+    id: id,
+    grip: grip,
+    hand: hand,
+    startedAt: startedAt,
+    duration: duration,
+    peakKg: peakKg,
+    avgKg: avgKg,
+    reps: reps,
+  );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'grip': grip,
