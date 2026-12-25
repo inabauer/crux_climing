@@ -329,6 +329,10 @@ class CruxBleController extends ChangeNotifier {
   }
 
   Future<bool> requestPermissions() async {
+    // 아래 권한은 Android 전용이라 iOS에서 요청하면 항상 거부된다.
+    // iOS는 블루투스를 처음 쓸 때 시스템이 직접 물어본다.
+    if (defaultTargetPlatform == TargetPlatform.iOS) return true;
+
     final statuses = await [
       Permission.bluetoothScan,
       Permission.bluetoothConnect,
@@ -348,6 +352,20 @@ class CruxBleController extends ChangeNotifier {
     }
 
     await stopScan();
+
+    // 블루투스가 준비되기 전에 검색하면 실패한다 (특히 iOS의 첫 실행).
+    try {
+      await _ble.statusStream
+          .firstWhere((status) => status == BleStatus.ready)
+          .timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      _message = () => tr(
+        '블루투스가 켜져 있는지, 앱에 블루투스 권한이 있는지 확인하세요.',
+        'Check that Bluetooth is on and the app has Bluetooth permission.',
+      );
+      notifyListeners();
+      return;
+    }
 
     devices.clear();
     isScanning = true;

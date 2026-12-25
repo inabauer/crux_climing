@@ -43,7 +43,7 @@
 
 **준비물**
 - Flutter SDK (Dart 3.14.2 이상)
-- Android 12 (API 31) 이상 기기
+- Android 12 (API 31) 이상 기기, 또는 iOS 15 이상 아이폰 (iOS는 아직 실기기 확인 전)
 - BLE 측정기 (장치 이름이 `StrengthMeter`로 시작)
 
 ```bash
@@ -52,6 +52,11 @@ cd crux_climing
 flutter pub get
 flutter run
 ```
+
+**아이폰에서 실행하기** (Mac과 Xcode 필요)
+1. `ios/Runner.xcworkspace`를 Xcode로 엽니다.
+2. Runner → Signing & Capabilities에서 본인의 Team을 고르고, Bundle Identifier를 `com.example.crux`에서 고유한 값으로 바꿉니다.
+3. 아이폰을 연결하고 `flutter run`을 실행합니다.
 
 ## 🕹️ 사용법
 
