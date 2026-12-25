@@ -43,7 +43,7 @@
 
 **준비물**
 - Flutter SDK (Dart 3.14.2 이상)
-- Android 12 (API 31) 이상 기기
+- Android 12 (API 31) 이상 기기, 또는 iOS 15 이상 아이폰 (iOS는 아직 실기기 확인 전)
 - BLE 측정기 (장치 이름이 `StrengthMeter`로 시작)
 
 ```bash
@@ -52,6 +52,25 @@ cd crux_climing
 flutter pub get
 flutter run
 ```
+
+**아이폰에서 실행하기** (Mac과 Xcode 필요)
+1. `ios/Runner.xcworkspace`를 Xcode로 엽니다.
+2. Runner → Signing & Capabilities에서 본인의 Team을 고르고, Bundle Identifier를 `com.example.crux`에서 고유한 값으로 바꿉니다.
+3. 아이폰을 연결하고 `flutter run`을 실행합니다.
+
+**웹에서 실행하기**
+
+```bash
+flutter run -d chrome     # 개발
+flutter build web         # 배포 파일: build/web
+```
+
+- 블루투스는 Web Bluetooth를 지원하는 브라우저에서만 됩니다. (PC·Android의 Chrome/Edge. **아이폰의 Safari·Chrome, Firefox는 안 됩니다.**)
+- 아이폰은 [Bluefy](https://apps.apple.com/app/id1492822055) 앱에서 배포 주소를 열어 사용합니다. (실기기 확인 전)
+- `main`에 push하면 GitHub Pages로 배포됩니다. (저장소 Settings → Pages → Source: GitHub Actions)
+- 배포할 때는 HTTPS 주소여야 합니다. (`localhost`는 예외)
+- **장치 검색**을 누르면 브라우저의 선택 창이 뜹니다. 거기서 고른 뒤 목록에서 눌러 연결합니다.
+- 기록은 브라우저에 저장되며 앱의 기록과 공유되지 않습니다.
 
 ## 🕹️ 사용법
 
