@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../bluetooth/ble_service.dart';
 import '../bluetooth/ble_scan_screen.dart';
 import '../training/grip_picker.dart';
+import '../training/interval_session.dart';
+import 'interval_settings_card.dart';
 import '../training/training_record.dart';
 import '../training/training_repository.dart';
 
@@ -14,9 +18,10 @@ class MeasurementScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = CruxBleController.instance;
     final repo = TrainingRepository.instance;
+    final interval = IntervalSession.instance;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([controller, repo]),
+      listenable: Listenable.merge([controller, repo, interval]),
       builder: (context, child) {
         return SafeArea(
           child: SingleChildScrollView(
@@ -44,7 +49,11 @@ class MeasurementScreen extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                _buildStartButton(context, controller, repo),
+                IntervalSettingsCard(locked: controller.isMeasuring),
+
+                const SizedBox(height: 12),
+
+                _buildStartButton(controller, interval),
 
                 const SizedBox(height: 24),
 
@@ -246,17 +255,27 @@ class MeasurementScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            controller.isCalibrated ? 'FORCE GRAPH (kg)' : 'RAW GRAPH',
-            style: const TextStyle(
-              color: AppTheme.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1,
+          // 타이머가 나타나도 그래프 크기가 변하지 않도록 제목 줄 높이를 고정
+          SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                Text(
+                  controller.isCalibrated ? 'FORCE GRAPH (kg)' : 'RAW GRAPH',
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const Spacer(),
+                ..._buildTimer(controller),
+              ],
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 4),
 
           Expanded(
             child: CustomPaint(
@@ -269,6 +288,10 @@ class MeasurementScreen extends StatelessWidget {
                     ? null
                     : 'BEST ${best.toStringAsFixed(1)} kg',
                 includeZero: controller.isCalibrated,
+                // 인터벌 중에는 시작 기준(threshold의 90%) 위쪽을 다른 색으로
+                zoneFrom: IntervalSession.instance.isActive
+                    ? IntervalSession.instance.startKg
+                    : null,
               ),
               size: Size.infinite,
             ),
@@ -277,6 +300,57 @@ class MeasurementScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// 인터벌: 대기 안내 또는 남은 시간 / 일반 측정: 경과 시간
+  List<Widget> _buildTimer(CruxBleController controller) {
+    final interval = IntervalSession.instance;
+    final endsAt = interval.phaseEndsAt;
+
+    // 두 줄로 표시해 큰 타이머 옆에서도 넘치지 않게 한다.
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Text(
+        '$text\n${interval.currentRep}/${interval.repCount}',
+        textAlign: TextAlign.right,
+        style: const TextStyle(
+          color: AppTheme.textSecondary,
+          fontSize: 12,
+          height: 1.3,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+
+    if (interval.phase == IntervalPhase.waiting) {
+      final target = interval.startKg;
+      return [
+        label(
+          target == null
+              ? 'THRESHOLD 없음'
+              : '${target.toStringAsFixed(1)} kg 이상 시작',
+        ),
+      ];
+    }
+    if (endsAt != null) {
+      final resting = interval.phase == IntervalPhase.resting;
+      return [
+        label(resting ? 'REST' : 'RUN'),
+        _TickingTime(() {
+          final left = endsAt.difference(DateTime.now());
+          return left.isNegative ? Duration.zero : left;
+        }, color: resting ? AppTheme.textPrimary : AppTheme.accent),
+      ];
+    }
+    if (controller.isMeasuring) {
+      final startedAt = controller.measurementStartedAt!;
+      return [_TickingTime(() => DateTime.now().difference(startedAt))];
+    }
+    return const [];
+  }
+
+  /// 측정 또는 인터벌 진행 중 (그립/손 변경 불가)
+  bool _isBusy(CruxBleController controller) =>
+      controller.isMeasuring || IntervalSession.instance.isActive;
 
   Widget _buildGripSelector(
     BuildContext context,
@@ -291,7 +365,7 @@ class MeasurementScreen extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       // 측정 중에는 그립을 바꿀 수 없음
-      onTap: controller.isMeasuring ? null : () => showGripPicker(context),
+      onTap: _isBusy(controller) ? null : () => showGripPicker(context),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
@@ -334,7 +408,7 @@ class MeasurementScreen extends StatelessWidget {
                   fontSize: 12,
                 ),
               ),
-            if (!controller.isMeasuring)
+            if (!_isBusy(controller))
               const Icon(Icons.expand_more, color: AppTheme.textSecondary),
           ],
         ),
@@ -359,7 +433,7 @@ class MeasurementScreen extends StatelessWidget {
             selected: {repo.selectedHand},
             showSelectedIcon: false,
             // 측정 중에는 손을 바꿀 수 없음
-            onSelectionChanged: controller.isMeasuring
+            onSelectionChanged: _isBusy(controller)
                 ? null
                 : (s) => repo.selectHand(s.first),
           ),
@@ -367,7 +441,7 @@ class MeasurementScreen extends StatelessWidget {
         if (grip != null) ...[
           const SizedBox(width: 12),
           Text(
-            controller.isMeasuring
+            _isBusy(controller)
                 ? 'SET ${repo.nextSetNumber(grip, repo.selectedHand)}'
                 : '다음 SET ${repo.nextSetNumber(grip, repo.selectedHand)}',
             style: const TextStyle(
@@ -381,67 +455,13 @@ class MeasurementScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _stopAndSave(
-    BuildContext context,
-    CruxBleController controller,
-    TrainingRepository repo,
-  ) async {
-    final startedAt = controller.measurementStartedAt;
-    controller.stopMeasurement();
-
-    final messenger = ScaffoldMessenger.of(context);
-    void show(String message, {SnackBarAction? action}) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message), action: action));
-    }
-
-    final grip = repo.selectedGrip;
-    final peak = controller.maxKg;
-
-    if (!controller.isCalibrated) {
-      show('캘리브레이션 전이라 기록이 저장되지 않았습니다.');
-      return;
-    }
-    if (grip == null) {
-      show('그립을 선택해야 기록이 저장됩니다.');
-      return;
-    }
-    if (startedAt == null || peak == null || peak <= 0) {
-      show('하중이 감지되지 않아 기록하지 않았습니다.');
-      return;
-    }
-
-    final hand = repo.selectedHand;
-    final previousBest = repo.bestPeakFor(grip, hand: hand);
-    final record = await repo.addRecord(
-      grip: grip,
-      hand: hand,
-      reps: List.of(controller.reps),
-      startedAt: startedAt,
-      duration: DateTime.now().difference(startedAt),
-      peakKg: peak,
-      avgKg: controller.averageLoadedKg,
-    );
-
-    final isBest = previousBest == null || peak > previousBest;
-    show(
-      '$grip · ${hand.label} · SET ${repo.setNumberOf(record)} · '
-      '${record.reps.length}회 · ${peak.toStringAsFixed(1)} kg 저장'
-      '${isBest ? ' · 최고 기록!' : ''}',
-      action: SnackBarAction(
-        label: '취소',
-        onPressed: () => repo.deleteRecord(record.id),
-      ),
-    );
-  }
-
   Widget _buildStartButton(
-    BuildContext context,
     CruxBleController controller,
-    TrainingRepository repo,
+    IntervalSession interval,
   ) {
     final connected = controller.isConnected;
+    final busy = _isBusy(controller);
+    final mode = interval.enabled ? 'INTERVAL' : 'MEASUREMENT';
 
     return SizedBox(
       width: double.infinity,
@@ -449,13 +469,15 @@ class MeasurementScreen extends StatelessWidget {
       child: ElevatedButton(
         onPressed: !connected
             ? null
+            : interval.isActive
+            ? interval.stop
             : controller.isMeasuring
-            ? () => _stopAndSave(context, controller, repo)
+            ? stopAndSaveMeasurement
+            : interval.enabled
+            ? interval.start
             : controller.startMeasurement,
         style: ElevatedButton.styleFrom(
-          backgroundColor: controller.isMeasuring
-              ? AppTheme.danger
-              : AppTheme.accent,
+          backgroundColor: busy ? AppTheme.danger : AppTheme.accent,
           disabledBackgroundColor: AppTheme.surfaceLight,
           foregroundColor: AppTheme.background,
           shape: RoundedRectangleBorder(
@@ -465,9 +487,9 @@ class MeasurementScreen extends StatelessWidget {
         child: Text(
           !connected
               ? 'CONNECT DEVICE FIRST'
-              : controller.isMeasuring
-              ? 'STOP MEASUREMENT'
-              : 'START MEASUREMENT',
+              : busy
+              ? 'STOP $mode'
+              : 'START $mode',
           style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1),
         ),
       ),
@@ -527,6 +549,53 @@ class MeasurementScreen extends StatelessWidget {
   }
 }
 
+/// 초:밀리초 타이머. BLE 데이터가 안 들어와도 계속 갱신된다.
+class _TickingTime extends StatefulWidget {
+  const _TickingTime(this.time, {this.color = AppTheme.accent});
+
+  final Duration Function() time;
+  final Color color;
+
+  @override
+  State<_TickingTime> createState() => _TickingTimeState();
+}
+
+class _TickingTimeState extends State<_TickingTime> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(
+      const Duration(milliseconds: 30),
+      (_) => setState(() {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final time = widget.time();
+    final seconds = time.inSeconds.toString().padLeft(2, '0');
+    final millis = (time.inMilliseconds % 1000).toString().padLeft(3, '0');
+
+    return Text(
+      '$seconds:$millis',
+      style: TextStyle(
+        color: widget.color,
+        fontSize: 32,
+        fontWeight: FontWeight.bold,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
+}
+
 class ForceGraphPainter extends CustomPainter {
   final List<double> samples;
 
@@ -537,8 +606,14 @@ class ForceGraphPainter extends CustomPainter {
   /// true면 y축 범위에 0을 포함 (kg 그래프가 0 기준으로 안정되게)
   final bool includeZero;
 
+  /// 이 값부터 위쪽 영역과 선을 다른 색으로 칠한다. null이면 사용 안 함.
+  final double? zoneFrom;
+
+  static const zoneColor = Color(0xFFFF8A3D);
+
   ForceGraphPainter(
     this.samples, {
+    this.zoneFrom,
     this.referenceValue,
     this.referenceLabel,
     this.includeZero = false,
@@ -556,7 +631,12 @@ class ForceGraphPainter extends CustomPainter {
     }
 
     // y축 범위: 샘플 + 기준선 (+ 0)
-    final values = [...samples, ?referenceValue, if (includeZero) 0.0];
+    final values = [
+      ...samples,
+      ?referenceValue,
+      ?zoneFrom,
+      if (includeZero) 0.0,
+    ];
     if (values.isEmpty) return;
 
     var minValue = values.reduce((a, b) => a < b ? a : b);
@@ -570,6 +650,14 @@ class ForceGraphPainter extends CustomPainter {
     final range = maxValue - minValue;
 
     double yOf(double v) => size.height - (v - minValue) / range * size.height;
+
+    // 시작 기준 위쪽 영역
+    final zone = zoneFrom == null
+        ? null
+        : Rect.fromLTRB(0, 0, size.width, yOf(zoneFrom!));
+    if (zone != null) {
+      canvas.drawRect(zone, Paint()..color = zoneColor.withValues(alpha: 0.18));
+    }
 
     if (referenceValue != null) {
       _drawReference(canvas, size, yOf(referenceValue!));
@@ -596,6 +684,13 @@ class ForceGraphPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
 
     canvas.drawPath(path, linePaint);
+
+    if (zone != null) {
+      canvas.save();
+      canvas.clipRect(zone);
+      canvas.drawPath(path, linePaint..color = zoneColor);
+      canvas.restore();
+    }
   }
 
   void _drawReference(Canvas canvas, Size size, double y) {
@@ -635,6 +730,7 @@ class ForceGraphPainter extends CustomPainter {
   bool shouldRepaint(covariant ForceGraphPainter oldDelegate) {
     return !identical(oldDelegate.samples, samples) ||
         oldDelegate.referenceValue != referenceValue ||
+        oldDelegate.zoneFrom != zoneFrom ||
         oldDelegate.includeZero != includeZero;
   }
 }
