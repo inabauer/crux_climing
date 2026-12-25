@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'core/l10n.dart';
 import 'core/settings/keep_screen_on.dart';
 import 'core/theme/app_theme.dart';
 import 'features/bluetooth/ble_service.dart';
@@ -11,6 +12,7 @@ import 'features/training/training_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await L10n.load();
   await CruxBleController.instance.loadCalibration();
   await TrainingRepository.instance.load();
   await KeepScreenOn.load();
@@ -52,7 +54,14 @@ class _CruxHomePageState extends State<CruxHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_selectedIndex],
+      // 언어를 바꾸면 현재 화면을 새로 만든다.
+      body: ValueListenableBuilder(
+        valueListenable: L10n.language,
+        builder: (context, language, _) => KeyedSubtree(
+          key: ValueKey((language, _selectedIndex)),
+          child: _pages[_selectedIndex],
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {

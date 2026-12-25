@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bluetooth/ble_service.dart';
 import 'training_repository.dart';
+import '../../core/l10n.dart';
 
 /// 화면(탭)과 상관없이 저장 결과를 알리기 위한 키
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -34,15 +35,25 @@ Future<void> stopAndSaveMeasurement() async {
   final peak = controller.maxKg;
 
   if (!controller.isCalibrated) {
-    showMessage('캘리브레이션 전이라 기록이 저장되지 않았습니다.');
+    showMessage(
+      tr(
+        '캘리브레이션 전이라 기록이 저장되지 않았습니다.',
+        'Not calibrated, so the record was not saved.',
+      ),
+    );
     return;
   }
   if (grip == null) {
-    showMessage('그립을 선택해야 기록이 저장됩니다.');
+    showMessage(tr('그립을 선택해야 기록이 저장됩니다.', 'Select a grip to save records.'));
     return;
   }
   if (startedAt == null || peak == null || peak <= 0) {
-    showMessage('하중이 감지되지 않아 기록하지 않았습니다.');
+    showMessage(
+      tr(
+        '하중이 감지되지 않아 기록하지 않았습니다.',
+        'No load detected, so nothing was recorded.',
+      ),
+    );
     return;
   }
 
@@ -60,11 +71,11 @@ Future<void> stopAndSaveMeasurement() async {
 
   final isBest = previousBest == null || peak > previousBest;
   showMessage(
-    '$grip · ${hand.label} · SET ${repo.setNumberOf(record)} · '
-    '${record.reps.length}회 · ${peak.toStringAsFixed(1)} kg 저장'
-    '${isBest ? ' · 최고 기록!' : ''}',
+    '${gripLabel(grip)} · ${hand.label} · SET ${repo.setNumberOf(record)} · '
+    '${record.reps.length}${tr('회', ' reps')} · ${peak.toStringAsFixed(1)} kg ${tr('저장', 'saved')}'
+    '${isBest ? tr(' · 최고 기록!', ' · New best!') : ''}',
     action: SnackBarAction(
-      label: '취소',
+      label: tr('취소', 'Undo'),
       onPressed: () => repo.deleteRecord(record.id),
     ),
   );
@@ -190,15 +201,20 @@ class IntervalSession extends ChangeNotifier {
     final controller = CruxBleController.instance;
     if (!controller.isConnected) return;
     if (!controller.isCalibrated) {
-      showMessage('캘리브레이션을 먼저 해주세요.');
+      showMessage(tr('캘리브레이션을 먼저 해주세요.', 'Calibrate first.'));
       return;
     }
     if (TrainingRepository.instance.selectedGrip == null) {
-      showMessage('그립을 선택해 주세요.');
+      showMessage(tr('그립을 선택해 주세요.', 'Select a grip.'));
       return;
     }
     if (threshold == null) {
-      showMessage('이전 기록이 없습니다. THRESHOLD를 직접 입력해 주세요.');
+      showMessage(
+        tr(
+          '이전 기록이 없습니다. THRESHOLD를 직접 입력해 주세요.',
+          'No previous record. Enter a THRESHOLD.',
+        ),
+      );
       return;
     }
     controller.startLiveGraph();

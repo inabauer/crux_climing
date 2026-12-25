@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../bluetooth/ble_service.dart';
+import '../../core/l10n.dart';
 
 /// 개발자 옵션: zero offset / calibration factor / deadband 직접 지정
 class DeveloperOptionsScreen extends StatefulWidget {
@@ -70,7 +71,7 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
     final deadband = _parse(_deadbandCtrl);
 
     if (offset == null || factor == null || deadband == null) {
-      _show('세 값을 모두 숫자로 입력하세요.');
+      _show(tr('세 값을 모두 숫자로 입력하세요.', 'Enter all three values as numbers.'));
       return;
     }
 
@@ -80,7 +81,7 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
       deadband: deadband,
       lock: _lock,
     );
-    _show(error ?? '적용되었습니다.');
+    _show(error ?? tr('적용되었습니다.', 'Applied.'));
   }
 
   void _fillFromCurrentRaw() {
@@ -98,18 +99,23 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
   Future<void> _restoreDevice() async {
     final ok = await _c.restoreDeviceCalibration();
     if (!ok) {
-      _show('ESP32 값을 아직 읽지 못했습니다. 기기를 연결하세요.');
+      _show(
+        tr(
+          'ESP32 값을 아직 읽지 못했습니다. 기기를 연결하세요.',
+          'ESP32 values not read yet. Connect the device.',
+        ),
+      );
       return;
     }
     setState(() => _lock = false);
     _fillFromDevice();
-    _show('ESP32 값으로 되돌렸습니다.');
+    _show(tr('ESP32 값으로 되돌렸습니다.', 'Restored ESP32 values.'));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('개발자 옵션')),
+      appBar: AppBar(title: Text(tr('개발자 옵션', 'Developer options'))),
       body: ListenableBuilder(
         listenable: _c,
         builder: (context, _) {
@@ -119,28 +125,38 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
             padding: const EdgeInsets.all(20),
             children: [
               _section(
-                '현재 상태',
+                tr('현재 상태', 'Current status'),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _row('RAW (평균)', _c.averageRaw.toStringAsFixed(0)),
                     _row(
-                      '적용 중인 값',
+                      tr('RAW (평균)', 'RAW (avg)'),
+                      _c.averageRaw.toStringAsFixed(0),
+                    ),
+                    _row(
+                      tr('적용 중인 값', 'Applied value'),
                       _c.isCalibrated
                           ? '${_c.currentKg.toStringAsFixed(2)} kg'
-                          : '미보정',
+                          : tr('미보정', 'Not calibrated'),
                     ),
-                    _row('입력 값 미리보기', _previewKg(), highlight: true),
+                    _row(
+                      tr('입력 값 미리보기', 'Input preview'),
+                      _previewKg(),
+                      highlight: true,
+                    ),
                     const Divider(height: 24),
-                    _row('출처', _c.calibrationSource ?? '없음'),
+                    _row(
+                      tr('출처', 'Source'),
+                      _c.calibrationSource ?? tr('없음', 'None'),
+                    ),
                     _row('offset', _fmt(_c.offset)),
                     _row('factor', _c.scale == null ? '--' : _fmt(_c.scale!)),
                     _row('deadband', _fmt(_c.deadband)),
                     const Divider(height: 24),
                     _row(
-                      'ESP32 값',
+                      tr('ESP32 값', 'ESP32 values'),
                       device == null
-                          ? '읽지 않음'
+                          ? tr('읽지 않음', 'Not read')
                           : '${_fmt(device.offset)} / ${_fmt(device.factor)} / ${_fmt(device.deadband)}',
                     ),
                   ],
@@ -148,7 +164,7 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
               ),
               const SizedBox(height: 16),
               _section(
-                '직접 지정',
+                tr('직접 지정', 'Manual values'),
                 Column(
                   children: [
                     _numberField(
@@ -159,7 +175,7 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
                         onPressed: _c.hasEnoughSamples
                             ? _fillFromCurrentRaw
                             : null,
-                        child: const Text('현재 RAW'),
+                        child: Text(tr('현재 RAW', 'Current RAW')),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -169,9 +185,12 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('수동 값 고정'),
-                      subtitle: const Text(
-                        '켜면 다시 연결해도 ESP32 값으로 덮어쓰지 않습니다.',
+                      title: Text(tr('수동 값 고정', 'Lock manual values')),
+                      subtitle: Text(
+                        tr(
+                          '켜면 다시 연결해도 ESP32 값으로 덮어쓰지 않습니다.',
+                          'When on, reconnecting will not overwrite with ESP32 values.',
+                        ),
                         style: TextStyle(fontSize: 12),
                       ),
                       value: _lock,
@@ -182,7 +201,7 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
                       width: double.infinity,
                       child: FilledButton(
                         onPressed: _apply,
-                        child: const Text('적용'),
+                        child: Text(tr('적용', 'Apply')),
                       ),
                     ),
                   ],
@@ -194,23 +213,23 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: device == null ? null : _fillFromDevice,
-                      child: const Text('ESP32 값 불러오기'),
+                      child: Text(tr('ESP32 값 불러오기', 'Load ESP32 values')),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: device == null ? null : _restoreDevice,
-                      child: const Text('ESP32 값으로 복원'),
+                      child: Text(tr('ESP32 값으로 복원', 'Restore ESP32 values')),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'kg = (raw − offset) / factor\n'
-                '|raw − offset| < deadband 이면 0 kg\n'
-                '여기서 바꾼 값은 앱에만 저장되며 ESP32에는 전송되지 않습니다.',
+                '${tr('|raw − offset| < deadband 이면 0 kg', '0 kg if |raw − offset| < deadband')}\n'
+                '${tr('여기서 바꾼 값은 앱에만 저장되며 ESP32에는 전송되지 않습니다.', 'Changes here are saved in the app only, not sent to the ESP32.')}',
                 style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
               ),
             ],

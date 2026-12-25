@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'training_record.dart';
+import '../../core/l10n.dart';
 
 /// 그립 목록과 훈련 기록을 폰에 저장/관리한다.
 class TrainingRepository extends ChangeNotifier {
@@ -96,8 +97,14 @@ class TrainingRepository extends ChangeNotifier {
   /// 성공하면 null, 실패하면 오류 메시지
   Future<String?> addGrip(String name) async {
     final grip = name.trim();
-    if (grip.isEmpty) return '그립 이름을 입력하세요.';
-    if (grips.contains(grip)) return '이미 있는 그립입니다.';
+    if (grip.isEmpty) return tr('그립 이름을 입력하세요.', 'Enter a grip name.');
+    // 영어로 보이는 기본 그립 이름과도 겹치지 않게 한다.
+    final lower = grip.toLowerCase();
+    if (grips.any(
+      (g) => g == grip || defaultGripEnglish[g]?.toLowerCase() == lower,
+    )) {
+      return tr('이미 있는 그립입니다.', 'That grip already exists.');
+    }
 
     grips = [...grips, grip];
     selectedGrip = grip;

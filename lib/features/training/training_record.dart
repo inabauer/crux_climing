@@ -1,13 +1,18 @@
+import '../../core/l10n.dart';
+
 /// 측정 손
 enum Hand {
-  left('L', '왼손'),
-  right('R', '오른손'),
-  both('B', '양손');
+  left('L', '왼손', 'Left'),
+  right('R', '오른손', 'Right'),
+  both('B', '양손', 'Both');
 
-  const Hand(this.code, this.label);
+  const Hand(this.code, this._ko, this._en);
 
   final String code;
-  final String label;
+  final String _ko;
+  final String _en;
+
+  String get label => tr(_ko, _en);
 
   static Hand? fromCode(String? code) {
     for (final h in Hand.values) {

@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../measurement/measurement_screen.dart' show ForceGraphPainter;
 import 'training_record.dart';
 import 'training_repository.dart';
+import '../../core/l10n.dart';
 
 /// 그립별 훈련 기록 화면
 class HistoryScreen extends StatefulWidget {
@@ -67,11 +68,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                 ),
               if (records.isEmpty)
-                const SliverFillRemaining(
+                SliverFillRemaining(
                   hasScrollBody: false,
                   child: Center(
                     child: Text(
-                      '아직 기록이 없습니다.\nMeasure 탭에서 그립을 고르고 측정하세요.',
+                      tr(
+                        '아직 기록이 없습니다.\nMeasure 탭에서 그립을 고르고 측정하세요.',
+                        'No records yet.\nPick a grip on the Measure tab and measure.',
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppTheme.textSecondary),
                     ),
@@ -100,11 +104,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         children: [
-          _chip('전체', _filterGrip == null, () {
+          _chip(tr('전체', 'All'), _filterGrip == null, () {
             setState(() => _filterGrip = null);
           }),
           for (final g in grips)
-            _chip(g, _filterGrip == g, () => setState(() => _filterGrip = g)),
+            _chip(
+              gripLabel(g),
+              _filterGrip == g,
+              () => setState(() => _filterGrip = g),
+            ),
         ],
       ),
     );
@@ -117,7 +125,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         children: [
-          _chip('모든 손', _filterHand == null, () {
+          _chip(tr('모든 손', 'All hands'), _filterHand == null, () {
             setState(() => _filterHand = null);
           }),
           for (final h in Hand.values)
@@ -165,7 +173,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
                   children: [
-                    Expanded(child: Text(g)),
+                    Expanded(child: Text(gripLabel(g))),
                     Text(
                       _bestByHandText(g),
                       style: const TextStyle(
@@ -229,7 +237,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
           if (trend.length >= 2) ...[
             const SizedBox(height: 16),
             Text(
-              _filterHand == null ? 'PEAK TREND (모든 손)' : 'PEAK TREND',
+              _filterHand == null
+                  ? tr('PEAK TREND (모든 손)', 'PEAK TREND (all hands)')
+                  : 'PEAK TREND',
               style: const TextStyle(
                 color: AppTheme.textSecondary,
                 fontSize: 12,
@@ -288,18 +298,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
       confirmDismiss: (_) => showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('기록 삭제'),
+          title: Text(tr('기록 삭제', 'Delete record')),
           content: Text(
-            '${_title(r)} ${r.peakKg.toStringAsFixed(1)} kg 기록을 삭제할까요?',
+            tr(
+              '${_title(r)} ${r.peakKg.toStringAsFixed(1)} kg 기록을 삭제할까요?',
+              'Delete the ${_title(r)} ${r.peakKg.toStringAsFixed(1)} kg record?',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('취소'),
+              child: Text(tr('취소', 'Cancel')),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('삭제'),
+              child: Text(tr('삭제', 'Delete')),
             ),
           ],
         ),
@@ -319,8 +332,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   const SizedBox(height: 4),
                   Text(
                     '${_formatDate(r.startedAt)}  ·  SET ${_repo.setNumberOf(r)}'
-                    '  ·  ${r.reps.length}회  ·  ${_formatDuration(r.duration)}'
-                    '${r.avgKg == null ? '' : '  ·  평균 ${r.avgKg!.toStringAsFixed(1)} kg'}',
+                    '  ·  ${r.reps.length}${tr('회', ' reps')}  ·  ${_formatDuration(r.duration)}'
+                    '${r.avgKg == null ? '' : '  ·  ${tr('평균', 'avg')} ${r.avgKg!.toStringAsFixed(1)} kg'}',
                     style: const TextStyle(
                       color: AppTheme.textSecondary,
                       fontSize: 12,
@@ -329,7 +342,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   if (r.reps.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      '반복별 최대: '
+                      '${tr('반복별 최대: ', 'Rep peaks: ')}'
                       '${r.reps.map((rep) => rep.peakKg.toStringAsFixed(1)).join(' / ')} kg',
                       style: const TextStyle(
                         color: AppTheme.textSecondary,
@@ -365,8 +378,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  static String _title(TrainingRecord r) =>
-      r.hand == null ? r.grip : '${r.grip} · ${r.hand!.label}';
+  static String _title(TrainingRecord r) => r.hand == null
+      ? gripLabel(r.grip)
+      : '${gripLabel(r.grip)} · ${r.hand!.label}';
 
   static String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -375,6 +389,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   static String _formatDuration(Duration d) {
     final s = d.inSeconds;
-    return s < 60 ? '$s초' : '${s ~/ 60}분 ${s % 60}초';
+    return s < 60
+        ? tr('$s초', '${s}s')
+        : tr('${s ~/ 60}분 ${s % 60}초', '${s ~/ 60}m ${s % 60}s');
   }
 }

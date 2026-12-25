@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'training_repository.dart';
+import '../../core/l10n.dart';
 
 /// 그립 선택/추가/삭제 바텀시트
 Future<void> showGripPicker(BuildContext context) {
@@ -44,16 +45,21 @@ class _GripPickerSheetState extends State<_GripPickerSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('그립 삭제'),
-        content: Text("'$grip'을(를) 목록에서 지울까요?\n기존 기록은 History에 남아 있습니다."),
+        title: Text(tr('그립 삭제', 'Delete grip')),
+        content: Text(
+          tr(
+            "'$grip'을(를) 목록에서 지울까요?\n기존 기록은 History에 남아 있습니다.",
+            "Remove '${gripLabel(grip)}' from the list?\nPast records stay in History.",
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
+            child: Text(tr('취소', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('삭제'),
+            child: Text(tr('삭제', 'Delete')),
           ),
         ],
       ),
@@ -79,10 +85,10 @@ class _GripPickerSheetState extends State<_GripPickerSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
                   child: Text(
-                    '그립 선택',
+                    tr('그립 선택', 'Select grip'),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -100,11 +106,14 @@ class _GripPickerSheetState extends State<_GripPickerSheet> {
                                 ? AppTheme.accent
                                 : AppTheme.textSecondary,
                           ),
-                          title: Text(grip),
+                          title: Text(gripLabel(grip)),
                           subtitle: _repo.bestPeakFor(grip) == null
                               ? null
                               : Text(
-                                  '최고 ${_repo.bestPeakFor(grip)!.toStringAsFixed(1)} kg',
+                                  tr(
+                                    '최고 ${_repo.bestPeakFor(grip)!.toStringAsFixed(1)} kg',
+                                    'Best ${_repo.bestPeakFor(grip)!.toStringAsFixed(1)} kg',
+                                  ),
                                 ),
                           trailing: IconButton(
                             icon: const Icon(Icons.delete_outline),
@@ -127,7 +136,10 @@ class _GripPickerSheetState extends State<_GripPickerSheet> {
                         child: TextField(
                           controller: _nameController,
                           decoration: InputDecoration(
-                            hintText: '새 그립 (예: 15mm 3핑거 드래그)',
+                            hintText: tr(
+                              '새 그립 (예: 15mm 3핑거 드래그)',
+                              'New grip (e.g. 15mm 3-finger drag)',
+                            ),
                             errorText: _error,
                             border: const OutlineInputBorder(),
                             isDense: true,
@@ -136,7 +148,10 @@ class _GripPickerSheetState extends State<_GripPickerSheet> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      FilledButton(onPressed: _add, child: const Text('추가')),
+                      FilledButton(
+                        onPressed: _add,
+                        child: Text(tr('추가', 'Add')),
+                      ),
                     ],
                   ),
                 ),
