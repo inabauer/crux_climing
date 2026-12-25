@@ -151,6 +151,13 @@ class TrainingRepository extends ChangeNotifier {
     return record;
   }
 
+  /// 기록의 손을 바꾼다. null이면 손 정보를 지운다.
+  Future<void> setRecordHand(String id, Hand? hand) async {
+    records = [for (final r in records) r.id == id ? r.withHand(hand) : r];
+    notifyListeners();
+    await _saveRecords();
+  }
+
   Future<void> deleteRecord(String id) async {
     records = records.where((r) => r.id != id).toList();
     notifyListeners();
