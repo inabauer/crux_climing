@@ -4,6 +4,7 @@ import '../../core/settings/keep_screen_on.dart';
 import '../../core/theme/app_theme.dart';
 import '../bluetooth/ble_service.dart';
 import 'developer_options_screen.dart';
+import '../../core/l10n.dart';
 
 /// 로드셀 캘리브레이션 화면
 /// 1) 아무것도 걸지 않고 영점 설정 → 2) 무게를 아는 추를 걸고 보정
@@ -32,7 +33,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
   Future<void> _tare() async {
     await _controller.tare();
-    _showMessage('영점이 설정되었습니다.');
+    _showMessage(tr('영점이 설정되었습니다.', 'Zero has been set.'));
   }
 
   Future<void> _calibrate() async {
@@ -40,28 +41,35 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
     final kg = double.tryParse(_weightController.text.replaceAll(',', '.'));
     if (kg == null) {
-      _showMessage('추의 무게(kg)를 숫자로 입력하세요.');
+      _showMessage(
+        tr('추의 무게(kg)를 숫자로 입력하세요.', 'Enter the weight (kg) as a number.'),
+      );
       return;
     }
 
     final error = await _controller.calibrateWithKnownWeight(kg);
-    _showMessage(error ?? '보정이 완료되었습니다.');
+    _showMessage(error ?? tr('보정이 완료되었습니다.', 'Calibration complete.'));
   }
 
   Future<void> _reset() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('캘리브레이션 초기화'),
-        content: const Text('저장된 영점과 보정 값을 모두 지울까요?'),
+        title: Text(tr('캘리브레이션 초기화', 'Reset calibration')),
+        content: Text(
+          tr(
+            '저장된 영점과 보정 값을 모두 지울까요?',
+            'Delete the saved zero and calibration values?',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
+            child: Text(tr('취소', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('초기화'),
+            child: Text(tr('초기화', 'Reset')),
           ),
         ],
       ),
@@ -69,7 +77,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
     if (confirmed == true) {
       await _controller.resetCalibration();
-      _showMessage('캘리브레이션이 초기화되었습니다.');
+      _showMessage(tr('캘리브레이션이 초기화되었습니다.', 'Calibration has been reset.'));
     }
   }
 
@@ -95,13 +103,32 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               ),
               const SizedBox(height: 24),
 
+              Row(
+                children: [
+                  const Expanded(child: Text('언어 / Language')),
+                  SegmentedButton<AppLanguage>(
+                    segments: [
+                      for (final l in AppLanguage.values)
+                        ButtonSegment(value: l, label: Text(l.label)),
+                    ],
+                    selected: {L10n.language.value},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (s) => L10n.set(s.first),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
               ValueListenableBuilder(
                 valueListenable: KeepScreenOn.enabled,
                 builder: (context, enabled, _) => SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('화면 항상 켜짐'),
-                  subtitle: const Text(
-                    '앱을 보고 있는 동안 화면이 꺼지지 않습니다.',
+                  title: Text(tr('화면 항상 켜짐', 'Keep screen on')),
+                  subtitle: Text(
+                    tr(
+                      '앱을 보고 있는 동안 화면이 꺼지지 않습니다.',
+                      'The screen stays on while the app is visible.',
+                    ),
                     style: TextStyle(fontSize: 12),
                   ),
                   value: enabled,
@@ -114,23 +141,29 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               const SizedBox(height: 24),
 
               if (!c.isConnected)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 16),
                   child: Text(
-                    '장치를 먼저 연결하세요. (Measure 탭 하단의 CRUX DEVICE)',
+                    tr(
+                      '장치를 먼저 연결하세요. (Measure 탭 하단의 CRUX DEVICE)',
+                      'Connect a device first. (CRUX DEVICE at the bottom of the Measure tab)',
+                    ),
                     style: TextStyle(color: AppTheme.danger),
                   ),
                 ),
 
               _StepCard(
                 step: 1,
-                title: '영점 설정',
-                description: '로드셀에 아무것도 걸지 않은 상태에서 값이 안정되면 누르세요.',
+                title: tr('영점 설정', 'Set zero'),
+                description: tr(
+                  '로드셀에 아무것도 걸지 않은 상태에서 값이 안정되면 누르세요.',
+                  'With nothing on the load cell, press once the value is stable.',
+                ),
                 child: SizedBox(
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: canAct ? _tare : null,
-                    child: const Text('영점 설정 (0 kg)'),
+                    child: Text(tr('영점 설정 (0 kg)', 'Set zero (0 kg)')),
                   ),
                 ),
               ),
@@ -138,8 +171,11 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
               _StepCard(
                 step: 2,
-                title: '무게 보정',
-                description: '무게를 정확히 아는 추(또는 물체)를 걸고, 그 무게를 입력한 뒤 누르세요.',
+                title: tr('무게 보정', 'Weight calibration'),
+                description: tr(
+                  '무게를 정확히 아는 추(또는 물체)를 걸고, 그 무게를 입력한 뒤 누르세요.',
+                  'Hang an object of known weight, enter the weight, then press.',
+                ),
                 child: Column(
                   children: [
                     TextField(
@@ -147,8 +183,8 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: '추 무게',
+                      decoration: InputDecoration(
+                        labelText: tr('추 무게', 'Weight'),
                         suffixText: 'kg',
                         border: OutlineInputBorder(),
                       ),
@@ -158,7 +194,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                       width: double.infinity,
                       child: FilledButton(
                         onPressed: canAct ? _calibrate : null,
-                        child: const Text('보정하기'),
+                        child: Text(tr('보정하기', 'Calibrate')),
                       ),
                     ),
                   ],
@@ -170,8 +206,8 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               const SizedBox(height: 8),
               TextButton(
                 onPressed: _reset,
-                child: const Text(
-                  '캘리브레이션 초기화',
+                child: Text(
+                  tr('캘리브레이션 초기화', 'Reset calibration'),
                   style: TextStyle(color: AppTheme.danger),
                 ),
               ),
@@ -183,7 +219,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                   ),
                 ),
                 icon: const Icon(Icons.developer_mode, size: 18),
-                label: const Text('개발자 옵션'),
+                label: Text(tr('개발자 옵션', 'Developer options')),
                 style: TextButton.styleFrom(
                   foregroundColor: AppTheme.textSecondary,
                 ),
@@ -205,11 +241,14 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
       child: Row(
         children: [
           Expanded(
-            child: _valueTile('RAW (평균)', c.averageRaw.toStringAsFixed(0)),
+            child: _valueTile(
+              tr('RAW (평균)', 'RAW (avg)'),
+              c.averageRaw.toStringAsFixed(0),
+            ),
           ),
           Expanded(
             child: _valueTile(
-              '무게',
+              tr('무게', 'Weight'),
               c.isCalibrated ? '${c.currentKg.toStringAsFixed(2)} kg' : '--',
               highlight: true,
             ),
@@ -221,22 +260,25 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
   Widget _buildSavedValues(CruxBleController c) {
     final source = switch (c.calibrationSource) {
-      'device' => 'ESP32에서 불러옴',
-      'app' => '앱에서 보정함',
-      'manual' => '개발자 옵션 직접 입력',
-      _ => '없음',
+      'device' => tr('ESP32에서 불러옴', 'Loaded from ESP32'),
+      'app' => tr('앱에서 보정함', 'Calibrated in app'),
+      'manual' => tr('개발자 옵션 직접 입력', 'Entered in developer options'),
+      _ => tr('없음', 'None'),
     };
     final lockNote =
         c.calibrationSource == null || c.calibrationSource == 'device'
         ? ''
         : c.manualLock
-        ? ' · 고정됨'
-        : ' (재연결 시 ESP32 값으로 바뀜)';
+        ? tr(' · 고정됨', ' · locked')
+        : tr(
+            ' (재연결 시 ESP32 값으로 바뀜)',
+            ' (replaced by ESP32 value on reconnect)',
+          );
 
     return Text(
-      '출처: $source$lockNote\n'
+      '${tr('출처', 'Source')}: $source$lockNote\n'
       'offset: ${c.offset.toStringAsFixed(1)}'
-      '  ·  scale: ${c.scale?.toStringAsFixed(2) ?? '미보정'} raw/kg'
+      '  ·  scale: ${c.scale?.toStringAsFixed(2) ?? tr('미보정', 'not calibrated')} raw/kg'
       '  ·  deadband: ${c.deadband.toStringAsFixed(0)}',
       style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
     );

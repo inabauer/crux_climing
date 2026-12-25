@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ble_service.dart';
+import '../../core/l10n.dart';
 
 class BleScanScreen extends StatefulWidget {
   const BleScanScreen({super.key});
@@ -47,7 +48,7 @@ class _BleScanScreenState extends State<BleScanScreen> {
         final devices = controller.devices.values.toList();
 
         return Scaffold(
-          appBar: AppBar(title: const Text('CRUX BLE 연결')),
+          appBar: AppBar(title: Text(tr('CRUX BLE 연결', 'CRUX BLE Connect'))),
           body: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -69,7 +70,7 @@ class _BleScanScreenState extends State<BleScanScreen> {
                   OutlinedButton.icon(
                     onPressed: controller.disconnect,
                     icon: const Icon(Icons.bluetooth_disabled),
-                    label: const Text('연결 해제'),
+                    label: Text(tr('연결 해제', 'Disconnect')),
                   ),
 
                 FilledButton.icon(
@@ -81,13 +82,20 @@ class _BleScanScreenState extends State<BleScanScreen> {
                         ? Icons.stop
                         : Icons.bluetooth_searching,
                   ),
-                  label: Text(controller.isScanning ? '검색 중지' : '장치 검색'),
+                  label: Text(
+                    controller.isScanning
+                        ? tr('검색 중지', 'Stop Scan')
+                        : tr('장치 검색', 'Scan'),
+                  ),
                 ),
 
                 const SizedBox(height: 16),
 
                 Text(
-                  '검색된 장치 (${devices.length})',
+                  tr(
+                    '검색된 장치 (${devices.length})',
+                    'Devices found (${devices.length})',
+                  ),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
 
@@ -95,7 +103,14 @@ class _BleScanScreenState extends State<BleScanScreen> {
 
                 Expanded(
                   child: devices.isEmpty
-                      ? const Center(child: Text('StrengthMeter 장치가 없습니다.'))
+                      ? Center(
+                          child: Text(
+                            tr(
+                              'StrengthMeter 장치가 없습니다.',
+                              'No StrengthMeter devices.',
+                            ),
+                          ),
+                        )
                       : ListView.builder(
                           itemCount: devices.length,
                           itemBuilder: (context, index) {

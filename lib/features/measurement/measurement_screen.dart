@@ -10,6 +10,7 @@ import '../training/interval_session.dart';
 import 'interval_settings_card.dart';
 import '../training/training_record.dart';
 import '../training/training_repository.dart';
+import '../../core/l10n.dart';
 
 class MeasurementScreen extends StatelessWidget {
   const MeasurementScreen({super.key});
@@ -129,7 +130,9 @@ class MeasurementScreen extends StatelessWidget {
         Row(
           children: [
             Text(
-              calibrated ? 'CURRENT FORCE' : 'CURRENT RAW (미보정)',
+              calibrated
+                  ? 'CURRENT FORCE'
+                  : tr('CURRENT RAW (미보정)', 'CURRENT RAW (uncalibrated)'),
               style: const TextStyle(
                 color: AppTheme.textSecondary,
                 fontSize: 12,
@@ -144,7 +147,7 @@ class MeasurementScreen extends StatelessWidget {
                     ? controller.tare
                     : null,
                 icon: const Icon(Icons.exposure_zero, size: 16),
-                label: const Text('영점'),
+                label: Text(tr('영점', 'Zero')),
               ),
           ],
         ),
@@ -326,8 +329,11 @@ class MeasurementScreen extends StatelessWidget {
       return [
         label(
           target == null
-              ? 'THRESHOLD 없음'
-              : '${target.toStringAsFixed(1)} kg 이상 시작',
+              ? tr('THRESHOLD 없음', 'No THRESHOLD')
+              : tr(
+                  '${target.toStringAsFixed(1)} kg 이상 시작',
+                  'Start ≥ ${target.toStringAsFixed(1)} kg',
+                ),
         ),
       ];
     }
@@ -391,7 +397,9 @@ class MeasurementScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    grip ?? '그립을 선택하세요',
+                    grip == null
+                        ? tr('그립을 선택하세요', 'Select a grip')
+                        : gripLabel(grip),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -443,7 +451,10 @@ class MeasurementScreen extends StatelessWidget {
           Text(
             _isBusy(controller)
                 ? 'SET ${repo.nextSetNumber(grip, repo.selectedHand)}'
-                : '다음 SET ${repo.nextSetNumber(grip, repo.selectedHand)}',
+                : tr(
+                    '다음 SET ${repo.nextSetNumber(grip, repo.selectedHand)}',
+                    'Next SET ${repo.nextSetNumber(grip, repo.selectedHand)}',
+                  ),
             style: const TextStyle(
               color: AppTheme.textSecondary,
               fontSize: 12,

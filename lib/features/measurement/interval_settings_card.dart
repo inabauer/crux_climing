@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../training/interval_session.dart';
+import '../../core/l10n.dart';
 
 /// 인터벌 모드 스위치와 threshold / run / rest / reps 설정
 class IntervalSettingsCard extends StatelessWidget {
@@ -15,7 +16,7 @@ class IntervalSettingsCard extends StatelessWidget {
     final interval = IntervalSession.instance;
     final editable = !locked && !interval.isActive;
     final target = interval.threshold;
-    final source = interval.hasCustomThreshold ? '직접 지정' : 'BEST';
+    final source = interval.hasCustomThreshold ? tr('직접 지정', 'custom') : 'BEST';
 
     return Material(
       color: AppTheme.surface,
@@ -23,8 +24,8 @@ class IntervalSettingsCard extends StatelessWidget {
       child: Column(
         children: [
           SwitchListTile(
-            title: const Text(
-              '인터벌 모드',
+            title: Text(
+              tr('인터벌 모드', 'Interval mode'),
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             value: interval.enabled,
@@ -34,18 +35,18 @@ class IntervalSettingsCard extends StatelessWidget {
             _row(
               'THRESHOLD',
               target == null
-                  ? '직접 입력'
+                  ? tr('직접 입력', 'Enter manually')
                   : '${target.toStringAsFixed(1)} kg ($source) · '
-                        '${interval.startKg!.toStringAsFixed(1)} kg 시작',
+                        '${tr('${interval.startKg!.toStringAsFixed(1)} kg 시작', 'starts at ${interval.startKg!.toStringAsFixed(1)} kg')}',
               editable ? () => _editThreshold(context) : null,
             ),
             _row(
               'RUN',
-              '${interval.runSeconds}초',
+              tr('${interval.runSeconds}초', '${interval.runSeconds} s'),
               editable
                   ? () => _editCount(
                       context,
-                      'RUN (초)',
+                      tr('RUN (초)', 'RUN (s)'),
                       interval.runSeconds,
                       (v) => interval.setPlan(run: v),
                     )
@@ -53,11 +54,11 @@ class IntervalSettingsCard extends StatelessWidget {
             ),
             _row(
               'REST',
-              '${interval.restSeconds}초',
+              tr('${interval.restSeconds}초', '${interval.restSeconds} s'),
               editable
                   ? () => _editCount(
                       context,
-                      'REST (초)',
+                      tr('REST (초)', 'REST (s)'),
                       interval.restSeconds,
                       (v) => interval.setPlan(rest: v),
                     )
@@ -65,11 +66,11 @@ class IntervalSettingsCard extends StatelessWidget {
             ),
             _row(
               'REPS',
-              '${interval.repCount}회',
+              tr('${interval.repCount}회', '${interval.repCount}'),
               editable
                   ? () => _editCount(
                       context,
-                      'REPS (회)',
+                      tr('REPS (회)', 'REPS'),
                       interval.repCount,
                       (v) => interval.setPlan(reps: v),
                     )
@@ -99,13 +100,17 @@ class IntervalSettingsCard extends StatelessWidget {
       context,
       'THRESHOLD (kg)',
       interval.threshold?.toStringAsFixed(1) ?? '',
-      resetLabel: 'BEST 사용',
+      resetLabel: tr('BEST 사용', 'Use BEST'),
     );
     if (text == null) return;
     if (text.isEmpty) return interval.setThreshold(null);
 
     final kg = double.tryParse(text.replaceAll(',', '.'));
-    if (kg == null || kg <= 0) return showMessage('0보다 큰 숫자를 입력하세요.');
+    if (kg == null || kg <= 0) {
+      return showMessage(
+        tr('0보다 큰 숫자를 입력하세요.', 'Enter a number greater than 0.'),
+      );
+    }
     await interval.setThreshold(kg);
   }
 
@@ -120,7 +125,9 @@ class IntervalSettingsCard extends StatelessWidget {
 
     final count = int.tryParse(text);
     if (count == null || count <= 0) {
-      return showMessage('1 이상의 정수를 입력하세요.');
+      return showMessage(
+        tr('1 이상의 정수를 입력하세요.', 'Enter a whole number of 1 or more.'),
+      );
     }
     await save(count);
   }
@@ -151,11 +158,11 @@ class IntervalSettingsCard extends StatelessWidget {
             ),
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('취소'),
+            child: Text(tr('취소', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, value.trim()),
-            child: const Text('확인'),
+            child: Text(tr('확인', 'OK')),
           ),
         ],
       ),

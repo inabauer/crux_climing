@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../training/training_record.dart';
+import '../../core/l10n.dart';
 
 class CruxBleController extends ChangeNotifier {
   CruxBleController._();
@@ -41,7 +42,10 @@ class CruxBleController extends ChangeNotifier {
   bool isConnected = false;
   bool isMeasuring = false;
 
-  String connectionMessage = '연결되지 않음';
+  /// 언어를 바꾸면 바로 반영되도록 문장 대신 만드는 함수를 저장한다.
+  String Function() _message = () => tr('연결되지 않음', 'Not connected');
+
+  String get connectionMessage => _message();
   String? connectedDeviceId;
   String? connectedDeviceName;
 
@@ -248,11 +252,16 @@ class CruxBleController extends ChangeNotifier {
 
   /// 무게를 아는 추를 건 상태에서 호출. 성공하면 null, 실패하면 오류 메시지 반환.
   Future<String?> calibrateWithKnownWeight(double knownKg) async {
-    if (knownKg <= 0) return '0보다 큰 무게를 입력하세요.';
+    if (knownKg <= 0) {
+      return tr('0보다 큰 무게를 입력하세요.', 'Enter a weight greater than 0.');
+    }
 
     final diff = averageRaw - offset;
     if (diff.abs() < 1) {
-      return 'raw 값 변화가 없습니다. 영점 설정 후 추를 걸었는지 확인하세요.';
+      return tr(
+        'raw 값 변화가 없습니다. 영점 설정 후 추를 걸었는지 확인하세요.',
+        'The raw value did not change. Check that you set zero, then hung the weight.',
+      );
     }
 
     scale = diff / knownKg;
@@ -269,8 +278,15 @@ class CruxBleController extends ChangeNotifier {
     required double deadband,
     required bool lock,
   }) async {
-    if (factor == 0) return 'Calibration factor는 0이 될 수 없습니다.';
-    if (deadband < 0) return 'Deadband는 0 이상이어야 합니다.';
+    if (factor == 0) {
+      return tr(
+        'Calibration factor는 0이 될 수 없습니다.',
+        'Calibration factor cannot be 0.',
+      );
+    }
+    if (deadband < 0) {
+      return tr('Deadband는 0 이상이어야 합니다.', 'Deadband must be 0 or greater.');
+    }
 
     this.offset = offset;
     scale = factor;
@@ -325,7 +341,8 @@ class CruxBleController extends ChangeNotifier {
     final granted = await requestPermissions();
 
     if (!granted) {
-      connectionMessage = 'Bluetooth 권한이 필요합니다.';
+      _message = () =>
+          tr('Bluetooth 권한이 필요합니다.', 'Bluetooth permission is required.');
       notifyListeners();
       return;
     }
@@ -334,7 +351,7 @@ class CruxBleController extends ChangeNotifier {
 
     devices.clear();
     isScanning = true;
-    connectionMessage = 'BLE 장치 검색 중...';
+    _message = () => tr('BLE 장치 검색 중...', 'Scanning for BLE devices...');
     notifyListeners();
 
     _scanSubscription = _ble
@@ -348,7 +365,7 @@ class CruxBleController extends ChangeNotifier {
           },
           onError: (error) {
             isScanning = false;
-            connectionMessage = '검색 오류: $error';
+            _message = () => tr('검색 오류: $error', 'Scan error: $error');
             notifyListeners();
           },
         );
@@ -375,7 +392,8 @@ class CruxBleController extends ChangeNotifier {
     isConnected = false;
     connectedDeviceId = null;
     connectedDeviceName = null;
-    connectionMessage = '${device.name} 연결 중...';
+    _message = () =>
+        tr('${device.name} 연결 중...', 'Connecting to ${device.name}...');
     notifyListeners();
 
     _connectionSubscription = _ble
@@ -391,7 +409,7 @@ class CruxBleController extends ChangeNotifier {
             switch (update.connectionState) {
               case DeviceConnectionState.connecting:
                 isConnecting = true;
-                connectionMessage = '연결 중...';
+                _message = () => tr('연결 중...', 'Connecting...');
                 break;
 
               case DeviceConnectionState.connected:
@@ -399,14 +417,15 @@ class CruxBleController extends ChangeNotifier {
                 isConnected = true;
                 connectedDeviceId = device.id;
                 connectedDeviceName = device.name;
-                connectionMessage = '${device.name} 연결 완료';
+                _message = () =>
+                    tr('${device.name} 연결 완료', 'Connected to ${device.name}');
 
                 _readDeviceCalibration(device.id)
                     .whenComplete(() => _startNotify(device.id));
                 break;
 
               case DeviceConnectionState.disconnecting:
-                connectionMessage = '연결 해제 중...';
+                _message = () => tr('연결 해제 중...', 'Disconnecting...');
                 break;
 
               case DeviceConnectionState.disconnected:
@@ -415,7 +434,7 @@ class CruxBleController extends ChangeNotifier {
                 connectedDeviceId = null;
                 connectedDeviceName = null;
                 isMeasuring = false;
-                connectionMessage = '연결이 끊어졌습니다.';
+                _message = () => tr('연결이 끊어졌습니다.', 'Connection lost.');
 
                 _notifySubscription?.cancel();
                 _notifySubscription = null;
@@ -432,7 +451,7 @@ class CruxBleController extends ChangeNotifier {
             connectedDeviceId = null;
             connectedDeviceName = null;
             isMeasuring = false;
-            connectionMessage = '연결 실패: $error';
+            _message = () => tr('연결 실패: $error', 'Connection failed: $error');
             notifyListeners();
           },
         );
@@ -452,7 +471,7 @@ class CruxBleController extends ChangeNotifier {
         .listen(
           onRawReceived,
           onError: (error) {
-            connectionMessage = '데이터 수신 오류: $error';
+            _message = () => tr('데이터 수신 오류: $error', 'Data error: $error');
             notifyListeners();
           },
         );
@@ -587,7 +606,7 @@ class CruxBleController extends ChangeNotifier {
     connectedDeviceId = null;
     connectedDeviceName = null;
     isMeasuring = false;
-    connectionMessage = '연결되지 않음';
+    _message = () => tr('연결되지 않음', 'Not connected');
 
     notifyListeners();
   }
