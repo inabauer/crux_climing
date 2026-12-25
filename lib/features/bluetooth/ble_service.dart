@@ -12,7 +12,8 @@ class CruxBleController extends ChangeNotifier {
 
   static final CruxBleController instance = CruxBleController._();
 
-  final FlutterReactiveBle _ble = FlutterReactiveBle();
+  // late: 처음 쓸 때 생성 (BLE 플러그인이 없는 테스트에서도 컨트롤러를 만들 수 있게)
+  late final FlutterReactiveBle _ble = FlutterReactiveBle();
 
   static final Uuid serviceUuid = Uuid.parse(
     '12345678-1234-1234-1234-1234567890ab',
@@ -48,6 +49,14 @@ class CruxBleController extends ChangeNotifier {
 
   /// 측정 중 raw 값 (그래프용, 최근 120개)
   List<double> samples = [];
+
+  /// true면 측정 중이 아니어도 그래프를 계속 그린다 (인터벌의 대기/휴식)
+  bool liveGraph = false;
+
+  /// false면 하중으로 rep을 세지 않고, 운동 구간 하나를 1 rep으로 기록한다 (인터벌)
+  bool _detectReps = true;
+  DateTime? _segmentStartedAt;
+  double _segmentPeakKg = 0;
 
   /// 측정 시작 시각과 하중이 걸린 구간(kg > 0)의 평균 계산용 누적값
   DateTime? measurementStartedAt;
@@ -437,7 +446,7 @@ class CruxBleController extends ChangeNotifier {
     _notifySubscription = _ble
         .subscribeToCharacteristic(characteristic)
         .listen(
-          _onRawReceived,
+          onRawReceived,
           onError: (error) {
             connectionMessage = '데이터 수신 오류: $error';
             notifyListeners();
@@ -445,7 +454,21 @@ class CruxBleController extends ChangeNotifier {
         );
   }
 
-  void _onRawReceived(List<int> bytes) {
+  void _recordSample(int raw) {
+    if (maxRaw == null || raw > maxRaw!) maxRaw = raw;
+    if (minRaw == null || raw < minRaw!) minRaw = raw;
+
+    final kg = toKg(raw);
+    if (kg > 0) {
+      _loadedKgSum += kg;
+      _loadedKgCount++;
+    }
+    if (kg > _segmentPeakKg) _segmentPeakKg = kg;
+    if (isCalibrated && _detectReps) _updateRep(kg);
+  }
+
+  @visibleForTesting
+  void onRawReceived(List<int> bytes) {
     // ESP32는 정수 raw 값을 ASCII 문자열로 전송 (예: "12345", "-321\n").
     // 한 패킷에 여러 값이 묶여 올 수 있으므로 공백/줄바꿈 기준으로 분리한다.
     final tokens = String.fromCharCodes(bytes)
@@ -464,23 +487,13 @@ class CruxBleController extends ChangeNotifier {
       _recentRaw.add(raw);
       if (_recentRaw.length > _averageWindow) _recentRaw.removeAt(0);
 
-      if (isMeasuring) {
-        if (maxRaw == null || raw > maxRaw!) maxRaw = raw;
-        if (minRaw == null || raw < minRaw!) minRaw = raw;
-        samples.add(raw.toDouble());
-
-        final kg = toKg(raw);
-        if (kg > 0) {
-          _loadedKgSum += kg;
-          _loadedKgCount++;
-        }
-        if (isCalibrated) _updateRep(kg);
-      }
+      if (isMeasuring) _recordSample(raw);
+      if (isMeasuring || liveGraph) samples.add(raw.toDouble());
     }
 
     if (!updated) return;
 
-    if (isMeasuring) {
+    if (isMeasuring || liveGraph) {
       // 그래프 메모리 사용량 제한. 새 리스트로 교체해 그래프가 다시 그려지게 한다.
       samples = samples.length > 120
           ? samples.sublist(samples.length - 120)
@@ -490,26 +503,70 @@ class CruxBleController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void startMeasurement() {
-    if (!isConnected) return;
-
+  void _clearMeasurement() {
     maxRaw = null;
     minRaw = null;
-    samples = [];
     _loadedKgSum = 0;
     _loadedKgCount = 0;
     reps.clear();
     _repStartedAt = null;
     _repPeakKg = 0;
-    measurementStartedAt = DateTime.now();
-    isMeasuring = true;
+  }
 
+  void startMeasurement({bool detectReps = true}) {
+    if (!isConnected) return;
+
+    _clearMeasurement();
+    if (!liveGraph) samples = [];
+    _detectReps = detectReps;
+    measurementStartedAt = DateTime.now();
+    resumeMeasurement(includeCurrent: false);
+  }
+
+  /// includeCurrent: 방금 받은 값(시작 기준을 넘긴 값)도 기록에 포함
+  void resumeMeasurement({bool includeCurrent = true}) {
+    _segmentStartedAt = DateTime.now();
+    _segmentPeakKg = 0;
+    isMeasuring = true;
+    if (includeCurrent) _recordSample(currentRaw);
+
+    notifyListeners();
+  }
+
+  /// 운동 구간 하나를 1 rep으로 남기고 측정을 잠시 멈춘다.
+  void pauseMeasurement() {
+    _addSegmentRep();
+    isMeasuring = false;
+    notifyListeners();
+  }
+
+  void _addSegmentRep() {
+    final startedAt = _segmentStartedAt;
+    if (startedAt == null) return;
+    reps.add(
+      TrainingRep(
+        peakKg: _segmentPeakKg,
+        duration: DateTime.now().difference(startedAt),
+      ),
+    );
+    _segmentStartedAt = null;
+  }
+
+  /// 인터벌 시작: 이전 측정 표시를 지우고 그래프를 계속 그린다.
+  void startLiveGraph() {
+    _clearMeasurement();
+    samples = [];
+    liveGraph = true;
     notifyListeners();
   }
 
   void stopMeasurement() {
     // 하중을 건 채로 멈췄다면 진행 중인 반복도 기록
-    _finishRep(DateTime.now());
+    if (_detectReps) {
+      _finishRep(DateTime.now());
+    } else if (isMeasuring) {
+      _addSegmentRep();
+    }
     isMeasuring = false;
     notifyListeners();
   }
