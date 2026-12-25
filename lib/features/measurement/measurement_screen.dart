@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -246,17 +248,28 @@ class MeasurementScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            controller.isCalibrated ? 'FORCE GRAPH (kg)' : 'RAW GRAPH',
-            style: const TextStyle(
-              color: AppTheme.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1,
+          // 타이머가 나타나도 그래프 크기가 변하지 않도록 제목 줄 높이를 고정
+          SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                Text(
+                  controller.isCalibrated ? 'FORCE GRAPH (kg)' : 'RAW GRAPH',
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const Spacer(),
+                if (controller.isMeasuring)
+                  _ElapsedTime(controller.measurementStartedAt!),
+              ],
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 4),
 
           Expanded(
             child: CustomPaint(
@@ -522,6 +535,52 @@ class MeasurementScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 측정 시작 후 경과 시간(초:밀리초). BLE 데이터가 안 들어와도 계속 갱신된다.
+class _ElapsedTime extends StatefulWidget {
+  const _ElapsedTime(this.startedAt);
+
+  final DateTime startedAt;
+
+  @override
+  State<_ElapsedTime> createState() => _ElapsedTimeState();
+}
+
+class _ElapsedTimeState extends State<_ElapsedTime> {
+  late final Timer _timer = Timer.periodic(
+    const Duration(milliseconds: 30),
+    (_) => setState(() {}),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _timer; // late 필드를 여기서 만들어 타이머를 시작
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final elapsed = DateTime.now().difference(widget.startedAt);
+    final seconds = elapsed.inSeconds.toString().padLeft(2, '0');
+    final millis = (elapsed.inMilliseconds % 1000).toString().padLeft(3, '0');
+
+    return Text(
+      '$seconds:$millis',
+      style: const TextStyle(
+        color: AppTheme.accent,
+        fontSize: 32,
+        fontWeight: FontWeight.bold,
+        fontFeatures: [FontFeature.tabularFigures()],
       ),
     );
   }
