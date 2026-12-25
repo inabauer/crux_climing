@@ -15,6 +15,8 @@ class CruxBleController extends ChangeNotifier {
   // late: 처음 쓸 때 생성 (BLE 플러그인이 없는 테스트에서도 컨트롤러를 만들 수 있게)
   late final FlutterReactiveBle _ble = FlutterReactiveBle();
 
+  static const deviceNamePrefix = 'StrengthMeter';
+
   static final Uuid serviceUuid = Uuid.parse(
     '12345678-1234-1234-1234-1234567890ab',
   );
@@ -339,6 +341,8 @@ class CruxBleController extends ChangeNotifier {
         .scanForDevices(withServices: [], scanMode: ScanMode.lowLatency)
         .listen(
           (device) {
+            // 우리 기기만 목록에 올린다. 처음 발견된 순서가 그대로 유지된다.
+            if (!device.name.startsWith(deviceNamePrefix)) return;
             devices[device.id] = device;
             notifyListeners();
           },

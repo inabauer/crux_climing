@@ -43,8 +43,8 @@ class _BleScanScreenState extends State<BleScanScreen> {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, child) {
-        final devices = controller.devices.values.toList()
-          ..sort((a, b) => b.rssi.compareTo(a.rssi));
+        // 신호 세기로 정렬하면 누르려는 순간 순서가 바뀌므로 발견 순서를 쓴다.
+        final devices = controller.devices.values.toList();
 
         return Scaffold(
           appBar: AppBar(title: const Text('CRUX BLE 연결')),
@@ -95,7 +95,7 @@ class _BleScanScreenState extends State<BleScanScreen> {
 
                 Expanded(
                   child: devices.isEmpty
-                      ? const Center(child: Text('검색된 장치가 없습니다.'))
+                      ? const Center(child: Text('StrengthMeter 장치가 없습니다.'))
                       : ListView.builder(
                           itemCount: devices.length,
                           itemBuilder: (context, index) {
@@ -109,9 +109,7 @@ class _BleScanScreenState extends State<BleScanScreen> {
                                   Icons.bluetooth,
                                   color: isConnected ? Colors.green : null,
                                 ),
-                                title: Text(
-                                  device.name.isEmpty ? '(이름 없음)' : device.name,
-                                ),
+                                title: Text(device.name),
                                 subtitle: Text(
                                   '${device.id}\nRSSI: ${device.rssi} dBm',
                                 ),
