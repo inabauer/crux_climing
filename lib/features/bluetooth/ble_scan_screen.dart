@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'ble_service.dart';
@@ -126,9 +127,11 @@ class _BleScanScreenState extends State<BleScanScreen> {
                                 ),
                                 title: Text(device.name),
                                 subtitle: Text(
-                                  '${device.id}\nRSSI: ${device.rssi} dBm',
+                                  kIsWeb
+                                      ? device.id
+                                      : '${device.id}\nRSSI: ${device.rssi} dBm',
                                 ),
-                                isThreeLine: true,
+                                isThreeLine: !kIsWeb,
                                 trailing: isConnected
                                     ? const Icon(
                                         Icons.check_circle,

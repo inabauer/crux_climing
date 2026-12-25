@@ -39,6 +39,7 @@ dependencies:
   permission_handler: ^13.0.2
   shared_preferences: ^2.5.6
   wakelock_plus: ^1.8.2
+  flutter_web_bluetooth: ^1.2.0
 
 dev_dependencies:
   flutter_test:

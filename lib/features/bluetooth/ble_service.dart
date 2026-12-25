@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../training/training_record.dart';
 import '../../core/l10n.dart';
+import 'ble_platform.dart' if (dart.library.js_interop) 'ble_platform_web.dart';
 
 class CruxBleController extends ChangeNotifier {
   CruxBleController._();
@@ -14,7 +15,7 @@ class CruxBleController extends ChangeNotifier {
   static final CruxBleController instance = CruxBleController._();
 
   // late: 처음 쓸 때 생성 (BLE 플러그인이 없는 테스트에서도 컨트롤러를 만들 수 있게)
-  late final FlutterReactiveBle _ble = FlutterReactiveBle();
+  late final FlutterReactiveBle _ble = createBle();
 
   static const deviceNamePrefix = 'StrengthMeter';
 
@@ -329,6 +330,9 @@ class CruxBleController extends ChangeNotifier {
   }
 
   Future<bool> requestPermissions() async {
+    // 웹은 브라우저의 기기 선택 창이 권한을 대신한다.
+    if (kIsWeb) return true;
+
     // 아래 권한은 Android 전용이라 iOS에서 요청하면 항상 거부된다.
     // iOS는 블루투스를 처음 쓸 때 시스템이 직접 물어본다.
     if (defaultTargetPlatform == TargetPlatform.iOS) return true;
@@ -384,6 +388,14 @@ class CruxBleController extends ChangeNotifier {
           onError: (error) {
             isScanning = false;
             _message = () => tr('검색 오류: $error', 'Scan error: $error');
+            notifyListeners();
+          },
+          // 웹은 선택 창이 닫히면 검색이 끝난다.
+          onDone: () {
+            isScanning = false;
+            _message = () => devices.isEmpty
+                ? tr('연결되지 않음', 'Not connected')
+                : tr('장치를 눌러 연결하세요.', 'Tap a device to connect.');
             notifyListeners();
           },
         );
