@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/settings/keep_screen_on.dart';
 import '../../core/theme/app_theme.dart';
 import '../bluetooth/ble_service.dart';
 import 'developer_options_screen.dart';
@@ -93,6 +94,21 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                 ),
               ),
               const SizedBox(height: 24),
+
+              ValueListenableBuilder(
+                valueListenable: KeepScreenOn.enabled,
+                builder: (context, enabled, _) => SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('화면 항상 켜짐'),
+                  subtitle: const Text(
+                    '앱을 보고 있는 동안 화면이 꺼지지 않습니다.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  value: enabled,
+                  onChanged: KeepScreenOn.set,
+                ),
+              ),
+              const SizedBox(height: 16),
 
               _buildLiveValues(c),
               const SizedBox(height: 24),

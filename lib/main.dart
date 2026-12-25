@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'core/settings/keep_screen_on.dart';
 import 'core/theme/app_theme.dart';
 import 'features/bluetooth/ble_service.dart';
 import 'features/calibration/calibration_screen.dart';
@@ -11,6 +12,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await CruxBleController.instance.loadCalibration();
   await TrainingRepository.instance.load();
+  await KeepScreenOn.load();
   runApp(const CruxApp());
 }
 
